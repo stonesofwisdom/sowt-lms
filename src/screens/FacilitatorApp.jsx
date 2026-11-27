@@ -8,7 +8,7 @@ import AIStudio from "./AIStudio.jsx";
 import Schedule from "./Schedule.jsx";
 import ResourcesView from "./ResourcesView.jsx";
 import { ai, feedbackPrompt } from "../ai";
-import { BookOpen, ClipboardCheck, MessageSquare, Lock, Unlock, Check, ArrowLeft, Sparkles, CheckCircle2, Circle, Calendar, Bot, FolderOpen , FileText, Image as ImageIcon, Paperclip } from "lucide-react";
+import { BookOpen, ClipboardCheck, MessageSquare, Lock, Unlock, Check, ArrowLeft, Sparkles, CheckCircle2, Circle, Calendar, Bot, FolderOpen , FileText, Image as ImageIcon, Paperclip, Play, Video } from "lucide-react";
 
 export default function FacilitatorApp({ profile, onSignOut }) {
   const [tab, setTab] = useState("sessions");
@@ -16,6 +16,7 @@ export default function FacilitatorApp({ profile, onSignOut }) {
   useEffect(() => { fetchCourse().then(setSessions); }, []);
   const nav = [
     { id: "sessions", label: "My sessions", icon: BookOpen },
+    { id: "recordings", label: "Recordings", icon: Video },
     { id: "subs", label: "Submissions", icon: ClipboardCheck },
     { id: "schedule", label: "Schedule", icon: Calendar },
     { id: "studio", label: "AI Studio", icon: Bot },
@@ -26,12 +27,56 @@ export default function FacilitatorApp({ profile, onSignOut }) {
   return (
     <Shell roleLabel="Facilitator" roleColor={C.purple} nav={nav} tab={tab} setTab={(t) => { markSeen(t); setTab(t); }} profile={profile} onSignOut={onSignOut}>
       {tab === "sessions" && <MySessions me={profile.full_name} />}
+      {tab === "recordings" && <Recordings />}
       {tab === "subs" && <Submissions me={profile.full_name} />}
       {tab === "schedule" && <Schedule sessions={sessions} subs={{}} open={() => {}} />}
       {tab === "studio" && <AIStudio sessions={sessions} />}
       {tab === "announcements" && <Community profile={profile} canAnnounce={true} />}
       {tab === "resources" && <ResourcesView />}
     </Shell>
+  );
+}
+
+function FacPasscode({ pass }) {
+  const [copied, setCopied] = useState(false);
+  function copy() { navigator.clipboard.writeText(pass); setCopied(true); setTimeout(() => setCopied(false), 1500); }
+  return (
+    <span className="inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold" style={{ background: C.bg, border: `1px solid ${C.line}` }}>
+      Passcode: <span className="font-mono">{pass}</span>
+      <button onClick={copy} className="underline" style={{ color: C.blue }}>{copied ? "Copied!" : "copy"}</button>
+    </span>
+  );
+}
+
+function Recordings() {
+  const [sessions, setSessions] = useState(null);
+  useEffect(() => { fetchCourse().then(setSessions); }, []);
+  if (!sessions) return <Loading />;
+  const withRec = sessions.filter((s) => s.recording_url);
+  const weeks = [...new Set(withRec.map((s) => s.week))];
+  return (
+    <div className="fade-in">
+      <Header eyebrow="Class library" title="Recordings" />
+      <p className="mt-2 text-sm" style={{ color: C.muted }}>Every session recording across the course, including ones you did not facilitate. Use these to prepare, catch up, or cover a class.</p>
+      {withRec.length === 0 && <div className="mt-6 rounded-3xl p-8 text-center text-sm" style={{ background: C.card, border: `1px solid ${C.line}`, color: C.muted }}>No recordings have been added yet.</div>}
+      {weeks.map((wk) => (
+        <div key={wk} className="mt-6">
+          <div className="text-xs font-black uppercase tracking-widest mb-2" style={{ color: C.purple }}>{wk}</div>
+          <div className="space-y-3">
+            {withRec.filter((s) => s.week === wk).map((s) => (
+              <div key={s.id} className="rounded-3xl p-5" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: C.muted }}>Session {s.sort}{s.facilitator ? ` · ${s.facilitator}` : ""}{!s.is_open ? " · Not yet released to tutors" : ""}</div>
+                <div className="mt-0.5 font-extrabold leading-snug">{s.title}</div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <a href={s.recording_url} target="_blank" rel="noreferrer" className="btn inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold" style={{ background: C.yellow, color: C.ink }}><Play size={16} /> Watch recording</a>
+                  {s.recording_passcode && <FacPasscode pass={s.recording_passcode} />}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
